@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ULTIMATE Presentation - Kelas 4</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-purple: #bc13fe;
+            --dark-bg: #050510;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.2);
+        }
+
+        * { box-sizing: border-box; outline: none; user-select: none; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--dark-bg);
+            font-family: 'Poppins', sans-serif;
+            color: white;
+            height: 100vh;
+        }
+
+        /* CANVAS 3D BACKGROUND */
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            pointer-events: none; 
+        }
+
+        /* UI LAYOUT */
+        .app {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            height: 100%;
+            background: radial-gradient(circle at center, transparent 0%, #000 120%);
+        }
+
+        /* SIDEBAR HUD */
+        .sidebar {
+            width: 280px;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            transform: translateX(0);
+            transition: 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+        }
+
+        /* THUMBNAILS */
+        .thumb-container {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 5px;
+        }
+
+        .thumb-container::-webkit-scrollbar { width: 5px; }
+        .thumb-container::-webkit-scrollbar-thumb { background: var(--neon-purple); border-radius: 10px; }
+
+        .thumb {
+            height: 60px;
+            border: 1px solid var(--border);
+            background: linear-gradient(90deg, rgba(255,255,255,0.05), transparent);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            cursor: pointer;
+            transition: 0.3s;
+            position: relative;
+            overflow: hidden;
+            font-size: 14px;
+            font-weight: bold;
+            color: #ccc;
+        }
+
+        .thumb:hover { border-color: var(--neon-cyan); box-shadow: 0 0 15px var(--neon-cyan); color: white; }
+        .thumb.active {
+            border-color: var(--neon-purple);
+            background: rgba(188, 19, 254, 0.1);
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.4);
+            color: white;
+        }
+        .thumb.active::before {
+            content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 4px; background: var(--neon-purple);
+        }
+
+        /* BUTTON ADD */
+        .btn-add {
+            background: transparent;
+            border: 2px dashed var(--border);
+            color: var(--neon-cyan);
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .btn-add:hover {
+            border-color: var(--neon-cyan);
+            background: rgba(0, 243, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+            text-shadow: 0 0 5px var(--neon-cyan);
+        }
+
+        /* MAIN STAGE */
+        .stage {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1500px;
+            position: relative;
+        }
+
+        /* THE CARD */
+        .card {
+            width: 800px;
+            height: 500px;
+            background: rgba(10, 10, 25, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 30px;
+            position: absolute;
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.1);
+            transform-style: preserve-3d;
+        }
+        
+        .card::after {
+            content: ''; position: absolute; inset: -2px; 
+            background: linear-gradient(45deg, var(--neon-cyan), transparent, var(--neon-purple));
+            z-index: -1; border-radius: 32px;
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: rotateBorder 4s linear infinite;
+        }
+
+        /* INPUTS */
+        .holo-input {
+            background: transparent;
+            border: none;
+            color: white;
+            text-align: center;
+            width: 90%;
+            transition: 0.3s;
+            position: relative;
+            z-index: 2;
+        }
+        .holo-input:focus { text-shadow: 0 0 10px white; }
+        
+        .title-input {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 60px;
+            font-weight: 900;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            color: var(--neon-cyan) !important;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+        }
+        
+        .subtitle-input {
+            font-size: 28px;
+            color: #eee;
+            margin-bottom: 40px;
+            font-weight: 300;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            width: 80%;
+        }
+
+        .data-box {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .data-box::before {
+            content: ''; position: absolute; top:0; left:0; width: 4px; height: 100%; background: var(--neon-purple);
+        }
+        
+        .label {
+            font-size: 12px;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .small-input {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: left;
+            width: 100%;
+        }
+
+        /* NAVIGATION */
+        .nav-panel {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+            padding: 10px 30px;
+            border-radius: 50px;
+            border: 1px solid var(--border);
+            display: flex;
+            gap: 20px;
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .nav-btn {
+            background: none; border: none; color: white;
+            font-size: 24px; cursor: pointer; transition: 0.3s;
+            opacity: 0.7;
+        }
+        .nav-btn:hover { opacity: 1; color: var(--neon-cyan); transform: scale(1.2); text-shadow: 0 0 15px var(--neon-cyan); }
+
+        .play-btn {
+            background: var(--neon-purple);
+            border: none;
+            color: white;
+            padding: 10px 30px;
+            border-radius: 30px;
+            font-weight: bold;
+            font-family: 'Orbitron';
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(188, 19, 254, 0.4);
+            transition: 0.3s;
+        }
+        .play-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 40px rgba(188, 19, 254, 0.8);
+        }
+
+        /* Delete Button */
+        .del-btn {
+            position: absolute; top: 15px; right: 15px; 
+            color: #ff3366; background: none; border: none; 
+            font-size: 24px; cursor: pointer; opacity: 0; z-index: 5;
+            transition: 0.3s;
+        }
+        .del-btn:hover { transform: scale(1.2); text-shadow: 0 0 10px #ff3366; }
+        .card:hover .del-btn { opacity: 1; }
+
+        /* PRESENTATION MODE */
+        body.presenting .sidebar { transform: translateX(-350px); }
+        body.presenting .nav-panel { bottom: 20px; opacity: 0; transition: opacity 0.5s; }
+        body.presenting .nav-panel:hover { opacity: 1; }
+        body.presenting .card { 
+            transform: scale(1.2); 
+            border: none; background: transparent; box-shadow: none; 
+        }
+        body.presenting .card::after { display: none; } 
+        body.presenting input { pointer-events: none; }
+        body.presenting .data-box { background: transparent; border: none; }
+        body.presenting .data-box::before { display: none; }
+        body.presenting ::placeholder { opacity: 0; }
+        body.presenting .del-btn { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="app">
+        <div class="sidebar">
+            <div class="logo">⚡ OMEGA PPT</div>
+            
+            <div class="thumb-container" id="thumb-list"></div>
+
+            <button class="btn-add" onclick="createSlide()">+ Tambah Teman</button>
+        </div>
+
+        <div class="stage" id="stage"></div>
+    </div>
+
+    <div class="nav-panel">
+        <button class="nav-btn" onclick="moveSlide(-1)">❮</button>
+        <button class="play-btn" onclick="toggleMode()" id="mode-btn">MULAI SHOW</button>
+        <button class="nav-btn" onclick="moveSlide(1)">❯</button>
+    </div>
+
+    <script>
+        // --- 1. SETUP 3D BACKGROUND ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 2000;
+        const posArray = new Float32Array(starCount * 3);
+        for(let i = 0; i < starCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 100;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const starMaterial = new THREE.PointsMaterial({ size: 0.1, color: 0x00f3ff, transparent: true, opacity: 0.8 });
+        const starMesh = new THREE.Points(starGeometry, starMaterial);
+        scene.add(starMesh);
+        camera.position.z = 20;
+
+        let speed = 0.05;
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            starMesh.rotation.y += 0.002;
+            starMesh.rotation.x += 0.001;
+            if(window.isPresenting) {
+                starMesh.position.z += speed;
+                if(starMesh.position.z > 20) starMesh.position.z = -20;
+            }
+            renderer.render(scene, camera);
+        }
+        animate3D();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 2. AUDIO SYSTEM ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            
+            if (type === 'hover') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+                gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'click') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            }
+        }
+
+        // --- 3. APP LOGIC ---
+        let slides = [];
+        let activeIndex = 0;
+        window.isPresenting = false;
+        const initData = [{ title: "KELOMPOK 4", sub: "Pahlawan Digital" }];
+
+        function init() {
+            createSlide(initData[0]);
+        }
+
+        function createSlide(data = null) {
+            const id = slides.length;
+            const isFirst = id === 0;
+            
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.id = `card-${id}`;
+            card.innerHTML = `
+                ${!isFirst ? `<button class="del-btn" onclick="removeSlide(${id})">✖</button>` : ''}
+                <div class="label" style="font-size: 16px; margin-bottom:10px;">${isFirst ? 'JUDUL PRESENTASI' : 'ANGGOTA TIM'}</div>
+                <input type="text" class="holo-input title-input" value="${data ? data.title : 'NAMA...'}" placeholder="KETIK DISINI" oninput="updateThumb(${id}, this.value)">
+                <input type="text" class="holo-input subtitle-input" value="${data ? data.sub : 'Hobi / Cita-cita...'}" placeholder="Deskripsi...">
+                ${!isFirst ? `
+                <div class="data-grid">
+                    <div class="data-box"><span class="label">KELAS</span><input type="text" class="holo-input small-input" value="4A" placeholder="..."></div>
+                    <div class="data-box"><span class="label">NO. ABSEN</span><input type="text" class="holo-input small-input" value="" placeholder="00"></div>
+                </div>` : ''}
+            `;
+
+            // Hover 3D effect
+            card.addEventListener('mousemove', (e) => {
+                if(window.isPresenting) return;
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+                gsap.to(card, { rotationY: (x - rect.width/2)/20, rotationX: -(y - rect.height/2)/20, duration: 0.5 });
+            });
+            card.addEventListener('mouseleave', () => {
+                gsap.to(card, { rotationY: 0, rotationX: 0, duration: 0.5 });
+            });
+
+            document.getElementById('stage').appendChild(card);
+            
+            // Add to Data
+            slides.push({ id, el: card, deleted: false });
+
+            // Create Thumb
+            const thumb = document.createElement('div');
+            thumb.className = 'thumb';
+            thumb.id = `thumb-${id}`;
+            thumb.innerHTML = `<span>${data ? data.title : 'Anggota Baru'}</span>`;
+            thumb.onclick = () => jumpTo(id);
+            thumb.onmouseenter = () => playSound('hover');
+            document.getElementById('thumb-list').appendChild(thumb);
+
+            playSound('click');
+            jumpTo(id);
+        }
+
+        function updateThumb(id, text) {
+            const t = document.getElementById(`thumb-${id}`);
+            if(t) t.querySelector('span').innerText = text || "Tanpa Nama";
+        }
+
+        // --- FIXED REMOVE LOGIC ---
+        function removeSlide(index) {
+            if(confirm('Hapus slide ini?')) {
+                const card = document.getElementById(`card-${index}`);
+                const thumb = document.getElementById(`thumb-${index}`);
+                
+                // Hapus Elemen Visual
+                if(card) card.remove();
+                if(thumb) thumb.remove();
+                
+                // Tandai Data sebagai dihapus
+                slides[index].deleted = true; 
+                slides[index].el = null; // Putus koneksi agar tidak error
+
+                // Cari slide pengganti terdekat (mundur dulu, kalau tidak ada, maju)
+                let targetIndex = index - 1;
+                while(targetIndex >= 0 && slides[targetIndex].deleted) {
+                    targetIndex--;
+                }
+
+                if(targetIndex < 0) {
+                    targetIndex = index + 1;
+                    while(targetIndex < slides.length && slides[targetIndex].deleted) {
+                        targetIndex++;
+                    }
+                }
+
+                // Pindah ke target jika ketemu
+                if(targetIndex >= 0 && targetIndex < slides.length) {
+                    jumpTo(targetIndex, true); // true = mode hapus (tanpa animasi keluar)
+                }
+            }
+        }
+
+        // --- FIXED JUMP LOGIC ---
+        function jumpTo(index, isDeletion = false) {
+            if(index < 0 || index >= slides.length || slides[index].deleted) return;
+            
+            // Animasi Keluar (Hanya jika bukan habis menghapus & slide lama masih ada)
+            if(!isDeletion && slides[activeIndex] && slides[activeIndex].el && activeIndex !== index) {
+                gsap.to(slides[activeIndex].el, {
+                    opacity: 0, scale: 0.5, z: -500, display: 'none', duration: 0.4
+                });
+                const prevThumb = document.getElementById(`thumb-${activeIndex}`);
+                if(prevThumb) prevThumb.classList.remove('active');
+            }
+
+            activeIndex = index;
+
+            // Animasi Masuk
+            const nextSlide = slides[activeIndex].el;
+            if(nextSlide) {
+                nextSlide.style.display = 'flex'; // Paksa tampil dulu
+                gsap.fromTo(nextSlide, 
+                    { opacity: 0, scale: 2, z: 500 },
+                    { opacity: 1, scale: 1, z: 0, duration: 0.6, ease: "back.out(1.2)" }
+                );
+            }
+
+            const currThumb = document.getElementById(`thumb-${activeIndex}`);
+            if(currThumb) currThumb.classList.add('active');
+            
+            speed = 0.5; setTimeout(() => { speed = 0.05 }, 500);
+        }
+
+        function moveSlide(dir) {
+            playSound('click');
+            let next = activeIndex + dir;
+            
+            // Loop Logic yang melewati slide terhapus
+            let count = 0; // Guard agar tidak infinite loop kalau semua dihapus
+            while((next < 0 || next >= slides.length || slides[next].deleted) && count < slides.length * 2) {
+                if(next >= slides.length) next = 0;
+                if(next < 0) next = slides.length - 1;
+                
+                if(slides[next].deleted) next += dir; // Kalau dihapus, lanjut cari arah yang sama
+                count++;
+            }
+            
+            if(!slides[next].deleted) {
+                jumpTo(next);
+            }
+        }
+
+        function toggleMode() {
+            window.isPresenting = !window.isPresenting;
+            document.body.classList.toggle('presenting');
+            const btn = document.getElementById('mode-btn');
+            
+            if(window.isPresenting) {
+                document.documentElement.requestFullscreen();
+                btn.innerText = "KELUAR";
+                playSound('click');
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ['#00f3ff', '#bc13fe', '#ffffff'] });
+                gsap.to('.card', { rotationX: 0, rotationY: 0, clearProps: "transform" });
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                btn.innerText = "MULAI SHOW";
+            }
+        }
+        
+        document.addEventListener('fullscreenchange', () => {
+             if (!document.fullscreenElement && window.isPresenting) toggleMode();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if(e.key === "ArrowRight") moveSlide(1);
+            if(e.key === "ArrowLeft") moveSlide(-1);
+        });
+
+        init();
+    </script>
+</body>
+</html>
